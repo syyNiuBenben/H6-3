@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>补货决策沙盘：四个参数与一个公式</title>
+<style>
+  :root {
+    --bg: #edf2f4;
+    --paper: #ffffff;
+    --paper-2: #f7faf9;
+    --ink: #1f2d2b;
+    --muted: #647674;
+    --line: #d5e1de;
+    --line-strong: #a9c2bc;
+    --teal: #0f766e;
+    --teal-soft: #e0f2ef;
+    --blue: #2563eb;
+    --blue-soft: #e7efff;
+    --orange: #c2410c;
+    --orange-soft: #ffedd5;
+    --red: #b91c1c;
+    --red-soft: #fee2e2;
+    --green: #15803d;
+    --green-soft: #dcfce7;
+    --yellow: #a16207;
+    --yellow-soft: #fef9c3;
+    --shadow: 0 12px 30px rgba(31, 45, 43, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; overflow-x: hidden; }
+
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    background:
+      linear-gradient(90deg, rgba(15, 118, 110, 0.04) 1px, transparent 1px) 0 0 / 28px 28px,
+      linear-gradient(rgba(15, 118, 110, 0.04) 1px, transparent 1px) 0 0 / 28px 28px,
+      radial-gradient(circle at 86% 6%, #fff7e6 0%, transparent 30%),
+      var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 20px 14px 64px;
+  }
+
+  .wrap { max-width: 1320px; margin: 0 auto; }
+
+  .header {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 20px 22px;
+    box-shadow: var(--shadow);
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    flex-wrap: wrap;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .header::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 8px;
+    background: repeating-linear-gradient(
+      180deg,
+      #f59e0b 0, #f59e0b 16px,
+      #1f2d2b 16px, #1f2d2b 32px
+    );
+  }
+
+  .kicker {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: var(--teal);
+    background: var(--teal-soft);
+    border: 1px solid #a7d9d0;
+    border-radius: 999px;
+    padding: 5px 11px;
+    margin-bottom: 9px;
+  }
+
+  h1 {
+    font-size: clamp(21px, 3vw, 31px);
+    font-weight: 900;
+    line-height: 1.25;
+    margin-bottom: 7px;
+  }
+
+  .header p {
+    font-size: 13.5px;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 760px;
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .preset-btn {
+    border: 1px solid var(--line-strong);
+    background: var(--paper-2);
+    color: #334e4a;
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    min-height: 38px;
+    transition: 0.16s;
+  }
+
+  .preset-btn:hover { border-color: var(--teal); background: var(--teal-soft); }
+  .preset-btn.active { background: var(--teal); color: #fff; border-color: var(--teal); }
+
+  .formula-bar {
+    background: linear-gradient(135deg, #0f766e, #115e59);
+    color: #fff;
+    border-radius: 15px;
+    padding: 14px 18px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    box-shadow: 0 10px 24px rgba(15, 118, 110, 0.22);
+  }
+
+  .formula-bar .f-label {
+    font-size: 11.5px;
+    color: #b7e4dc;
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+    font-weight: 700;
+  }
+
+  .formula-bar .f-text {
+    font-size: clamp(15px, 2.1vw, 21px);
+    font-weight: 900;
+    line-height: 1.4;
+  }
+
+  .formula-bar .f-text span { color: #fde68a; }
+
+  .formula-bar .f-note {
+    font-size: 12px;
+    color: #cdeee7;
+    line-height: 1.55;
+    max-width: 360px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+    min-width: 0;
+  }
+
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 13px;
+    padding-bottom: 10px;
+    border-bottom: 1.5px dashed var(--line);
+  }
+
+  .card-head h2 { font-size: 15.5px; font-weight: 900; }
+  .card-head .tag { font-size: 11.5px; color: var(--muted); font-weight: 700; }
+
+  .param-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+  }
+
+  .param {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px;
+  }
+
+  .param.full { grid-column: 1 / -1; }
+
+  .param-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 7px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .param-label strong {
+    color: var(--teal);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .param input[type="range"] {
+    width: 100%;
+    accent-color: var(--teal);
+    height: 28px;
+    cursor: pointer;
+  }
+
+  .param .num-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 5px;
+  }
+
+  .param input[type="number"] {
+    width: 100%;
+    background: #fff;
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+    border-radius: 8px;
+    padding: 8px 9px;
+    font-size: 15px;
+    font-weight: 800;
+    outline: none;
+  }
+
+  .param input[type="number"]:focus {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px rgba(15,118,110,0.14);
+  }
+
+  .param-hint {
+    font-size: 11px;
+    color: #7b8f8c;
+    line-height: 1.45;
+    margin-top: 5px;
+  }
+
+  /* 结果区 */
+  .result-hero {
+    background: linear-gradient(180deg, #0f766e, #115e59);
+    color: #fff;
+    border-radius: 15px;
+    padding: 16px;
+    margin-bottom: 13px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .result-hero .r-item { min-width: 0; }
+  .result-hero .r-k { font-size: 11.5px; color: #b7e4dc; margin-bottom: 4px; font-weight: 700; }
+  .result-hero .r-v { font-size: clamp(24px, 3.4vw, 34px); font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .result-hero .r-sub { font-size: 11px; color: #cdeee7; margin-top: 4px; line-height: 1.4; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 13px;
+  }
+
+  .mini-box {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px;
+  }
+
+  .mini-box .k { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; font-weight: 700; }
+  .mini-box .v { font-size: 20px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mini-box .v.orange { color: var(--orange); }
+  .mini-box .v.blue { color: var(--blue); }
+  .mini-box .s { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+
+  /* 库存水位 */
+  .water-card {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 13px;
+    margin-bottom: 13px;
+  }
+
+  .water-title {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    font-weight: 900;
+    margin-bottom: 10px;
+  }
+
+  .water-row {
+    display: grid;
+    grid-template-columns: 92px 1fr 64px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 9px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .water-row:last-child { margin-bottom: 0; }
+
+  .water-track {
+    height: 14px;
+    border-radius: 999px;
+    background: rgba(15, 118, 110, 0.09);
+    overflow: hidden;
+  }
+
+  .water-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  .fill-current { background: linear-gradient(90deg, #0f766e, #2dd4bf); }
+  .fill-demand { background: linear-gradient(90deg, #2563eb, #60a5fa); }
+  .fill-safety { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .fill-onway { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+
+  .water-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 800; }
+
+  /* 时间轴 */
+  .time-card {
+    background: var(--paper-2);
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    padding: 13px;
+    margin-bottom: 13px;
+  }
+
+  .time-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12.5px;
+    font-weight: 900;
+    margin-bottom: 10px;
+  }
+
+  .time-track {
+    position: relative;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(15,118,110,0.08);
+    border: 1px solid var(--line);
+    overflow: visible;
+    margin-bottom: 22px;
+  }
+
+  .time-seg {
+    position: absolute;
+    top: 4px;
+    height: 24px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10.5px;
+    font-weight: 900;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .seg-stock { background: linear-gradient(90deg, #0f766e, #2dd4bf); }
+  .seg-gap { background: repeating-linear-gradient(45deg, #f59e0b, #f59e0b 6px, #fde68a 6px, #fde68a 12px); color: #422006; }
+
+  .time-marker {
+    position: absolute;
+    top: -4px;
+    bottom: -4px;
+    width: 2px;
+    background: #b91c1c;
+    box-shadow: 0 0 8px rgba(185,28,28,0.7);
+    z-index: 4;
+  }
+
+  .time-marker::after {
+    content: attr(data-label);
+    position: absolute;
+    top: 38px;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 10.5px;
+    font-weight: 900;
+    color: #b91c1c;
+    background: #fff;
+    border: 1px solid #fca5a5;
+    padding: 1px 6px;
+    border-radius: 5px;
+  }
+
+  .time-legend {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .time-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+  /* 状态 */
+  .status-box {
+    border-radius: 13px;
+    padding: 13px;
+    margin-bottom: 13px;
+    border: 1px solid transparent;
+    font-size: 12.8px;
+    line-height: 1.65;
+    font-weight: 700;
+  }
+
+  .status-box.ok { background: var(--green-soft); border-color: #86efac; color: #166534; }
+  .status-box.warn { background: var(--yellow-soft); border-color: #fde047; color: #854d0e; }
+  .status-box.danger { background: var(--red-soft); border-color: #fca5a5; color: #991b1b; }
+  .status-box.info { background: var(--blue-soft); border-color: #bfdbfe; color: #1e40af; }
+
+  .status-box strong { display: block; font-size: 14.5px; margin-bottom: 4px; }
+
+  .moq-line {
+    background: var(--orange-soft);
+    border: 1px dashed #fdba74;
+    border-radius: 11px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #7c2d12;
+    font-weight: 700;
+    margin-bottom: 13px;
+  }
+
+  .summary-note {
+    background: var(--paper-2);
+    border-left: 4px solid var(--teal);
+    border-radius: 0 10px 10px 0;
+    padding: 11px 13px;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #405552;
+    font-weight: 600;
+  }
+
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 600px) {
+    body { padding: 12px 9px 42px; }
+    .header, .card { padding: 13px; }
+    .param-grid { grid-template-columns: 1fr; }
+    .result-hero, .result-grid { grid-template-columns: 1fr; }
+    .water-row { grid-template-columns: 80px 1fr 56px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="header">
+    <div>
+      <div class="kicker">项目六 · 任务三 · 一（一）四个参数与一个公式</div>
+      <h1>补货决策沙盘</h1>
+      <p>调整日均销量、销售周期、安全库存比例、当前库存与在途库存，实时观察补货数量、实际下单量和补货时点是否还来得及。</p>
+    </div>
+    <div class="presets">
+      <button class="preset-btn active" data-preset="whale">教材案例：鲸渡重洋</button>
+      <button class="preset-btn" data-preset="test">测款期：低销量小批量</button>
+      <button class="preset-btn" data-preset="peak">旺季：高销量 + 在途</button>
+      <button class="preset-btn" data-preset="slow">淡季：库存偏高</button>
+    </div>
+  </header>
+
+  <div class="formula-bar">
+    <div>
+      <div class="f-label">补货公式</div>
+      <div class="f-text">
+        补货数量 =（<span>日均销量 × 销售周期 + 安全库存</span>）－当前库存－在途库存
+      </div>
+    </div>
+    <div class="f-note">
+      销售周期包含生产、头程、清关、入仓上架；安全库存通常取周期需求的 30%—50%；在途库存最容易漏算。
+    </div>
+  </div>
+
+  <div class="layout">
+    <!-- 左：参数 -->
+    <div class="col">
+      <section class="card">
+        <div class="card-head">
+          <h2>① 补货参数</h2>
+          <span class="tag">拖动滑块或直接输入</span>
+        </div>
+
+        <div class="param-grid">
+          <div class="param">
+            <div class="param-label">
+              <span>日均销量（件/天）</span>
+              <strong id="salesVal">52 件</strong>
+            </div>
+            <input type="range" id="salesRange" min="0" max="120" step="1" value="52">
+            <div class="num-row">
+              <input type="number" id="salesNum" min="0" max="9999" step="1" value="52">
+            </div>
+            <div class="param-hint">参考近7—14天均值，剔除断货与大促日。</div>
+          </div>
+
+          <div class="param">
+            <div class="param-label">
+              <span>销售周期（天）</span>
+              <strong id="cycleVal">45 天</strong>
+            </div>
+            <input type="range" id="cycleRange" min="10" max="90" step="1" value="45">
+            <div class="num-row">
+              <input type="number" id="cycleNum" min="1" max="365" step="1" value="45">
+            </div>
+            <div class="param-hint">生产+头程+清关+入仓，不是单纯海运天数。</div>
+          </div>
+
+          <div class="param">
+            <div class="param-label">
+              <span>安全库存比例</span>
+              <strong id="safetyVal">50%</strong>
+            </div>
+            <input type="range" id="safetyRange" min="0" max="80" step="5" value="50">
+            <div class="num-row">
+              <input type="number" id="safetyNum" min="0" max="100" step="1" value="50">
+            </div>
+            <div class="param-hint">通常取周期需求的 30%—50%。</div>
+          </div>
+
+          <div class="param">
+            <div class="param-label">
+              <span>当前库存（件）</span>
+              <strong id="stockVal">1800 件</strong>
+            </div>
+            <input type="range" id="stockRange" min="0" max="6000" step="10" value="1800">
+            <div class="num-row">
+              <input type="number" id="stockNum" min="0" max="99999" step="1" value="1800">
+            </div>
+            <div class="param-hint">仓库里当前可售数量。</div>
+          </div>
+
+          <div class="param">
+            <div class="param-label">
+              <span>在途库存（件）</span>
+              <strong id="onwayVal">0 件</strong>
+            </div>
+            <input type="range" id="onwayRange" min="0" max="6000" step="10" value="0">
+            <div class="num-row">
+              <input type="number" id="onwayNum" min="0" max="99999" step="1" value="0">
+            </div>
+            <div class="param-hint">已下单但尚未入库，漏算会重复下单。</div>
+          </div>
+
+          <div class="param">
+            <div class="param-label">
+              <span>工厂起订量 MOQ（件）</span>
+              <strong id="moqVal">3000 件</strong>
+            </div>
+            <input type="range" id="moqRange" min="0" max="6000" step="50" value="3000">
+            <div class="num-row">
+              <input type="number" id="moqNum" min="0" max="99999" step="1" value="3000">
+            </div>
+            <div class="param-hint">理论补货量低于MOQ时，实际下单按MOQ。</div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 右：结果 -->
+    <div class="col">
+      <section class="card">
+        <div class="card-head">
+          <h2>② 补货测算结果</h2>
+          <span class="tag">实时联动</span>
+        </div>
+
+        <div class="result-hero">
+          <div class="r-item">
+            <div class="r-k">理论补货数量</div>
+            <div class="r-v" id="replenishVal">1710 件</div>
+            <div class="r-sub" id="replenishFormula">2340 + 1170 - 1800 - 0</div>
+          </div>
+          <div class="r-item">
+            <div class="r-k">实际下单数量（含MOQ）</div>
+            <div class="r-v" id="actualOrderVal">3000 件</div>
+            <div class="r-sub" id="actualOrderSub">满足工厂起订量，余量留国内仓</div>
+          </div>
+        </div>
+
+        <div class="result-grid">
+          <div class="mini-box">
+            <div class="k">周期需求</div>
+            <div class="v blue" id="demandVal">2340 件</div>
+            <div class="s">日均销量 × 销售周期</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">安全库存</div>
+            <div class="v orange" id="safetyStockVal">1170 件</div>
+            <div class="s">周期需求 × 安全库存比例</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">当前库存可支撑天数</div>
+            <div class="v" id="coverDaysVal">35 天</div>
+            <div class="s" id="coverDaysSub">1800 ÷ 52</div>
+          </div>
+          <div class="mini-box">
+            <div class="k">库存扣减合计</div>
+            <div class="v" id="deductVal">1800 件</div>
+            <div class="s">当前库存 + 在途库存</div>
+          </div>
+        </div>
+
+        <div class="water-card">
+          <div class="water-title">
+            <span>库存水位对比</span>
+            <span style="color:var(--muted);font-weight:600;font-size:11.5px;">按最大值等比显示</span>
+          </div>
+          <div class="water-row">
+            <span>当前库存</span>
+            <div class="water-track"><div class="water-fill fill-current" id="barStock"></div></div>
+            <span class="water-num" id="barStockNum">1800</span>
+          </div>
+          <div class="water-row">
+            <span>周期需求</span>
+            <div class="water-track"><div class="water-fill fill-demand" id="barDemand"></div></div>
+            <span class="water-num" id="barDemandNum">2340</span>
+          </div>
+          <div class="water-row">
+            <span>安全库存</span>
+            <div class="water-track"><div class="water-fill fill-safety" id="barSafety"></div></div>
+            <span class="water-num" id="barSafetyNum">1170</span>
+          </div>
+          <div class="water-row">
+            <span>在途库存</span>
+            <div class="water-track"><div class="water-fill fill-onway" id="barOnway"></div></div>
+            <span class="water-num" id="barOnwayNum">0</span>
+          </div>
+        </div>
+
+        <div class="time-card">
+          <div class="time-head">
+            <span>补货时间轴：当前库存能撑多久 vs 销售周期</span>
+            <span id="timeStatus" style="color:var(--red);font-weight:900;">已来不及</span>
+          </div>
+          <div class="time-track" id="timeTrack">
+            <div class="time-seg seg-stock" id="segStock"></div>
+            <div class="time-seg seg-gap" id="segGap"></div>
+            <div class="time-marker" id="timeMarker" data-label="销售周期"></div>
+          </div>
+          <div class="time-legend">
+            <span><i class="dot" style="background:#2dd4bf;"></i>当前库存可支撑天数</span>
+            <span><i class="dot" style="background:#f59e0b;"></i>库存缺口</span>
+            <span><i class="dot" style="background:#b91c1c;"></i>销售周期（补货提前量）</span>
+          </div>
+        </div>
+
+        <div class="status-box" id="statusBox">
+          <strong>状态</strong>
+          <span id="statusText"></span>
+        </div>
+
+        <div class="moq-line" id="moqLine"></div>
+
+        <div class="summary-note">
+          <strong>取数提醒：</strong>日均销量参考近7—14天均值并剔除断货/大促日；销售周期要把生产、头程、清关、入仓都算全；安全库存取周期需求的30%—50%；在途库存必须扣除，否则同一批货会被下两次单。
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+  const presets = {
+    whale: { sales: 52, cycle: 45, safety: 50, stock: 1800, onway: 0, moq: 3000 },
+    test: { sales: 8, cycle: 35, safety: 30, stock: 300, onway: 0, moq: 500 },
+    peak: { sales: 80, cycle: 55, safety: 50, stock: 2400, onway: 1200, moq: 3000 },
+    slow: { sales: 12, cycle: 45, safety: 30, stock: 3600, onway: 0, moq: 1000 }
+  };
+
+  const fields = [
+    ['sales', 'salesRange', 'salesNum', 'salesVal', ' 件'],
+    ['cycle', 'cycleRange', 'cycleNum', 'cycleVal', ' 天'],
+    ['safety', 'safetyRange', 'safetyNum', 'safetyVal', '%'],
+    ['stock', 'stockRange', 'stockNum', 'stockVal', ' 件'],
+    ['onway', 'onwayRange', 'onwayNum', 'onwayVal', ' 件'],
+    ['moq', 'moqRange', 'moqNum', 'moqVal', ' 件']
+  ];
+
+  function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+  function readState() {
+    return {
+      sales: Math.max(0, parseFloat(document.getElementById('salesNum').value) || 0),
+      cycle: Math.max(1, parseFloat(document.getElementById('cycleNum').value) || 1),
+      safety: clamp(parseFloat(document.getElementById('safetyNum').value) || 0, 0, 100),
+      stock: Math.max(0, parseFloat(document.getElementById('stockNum').value) || 0),
+      onway: Math.max(0, parseFloat(document.getElementById('onwayNum').value) || 0),
+      moq: Math.max(0, parseFloat(document.getElementById('moqNum').value) || 0)
+    };
+  }
+
+  function syncPair(key, rangeId, numId, valId, suffix, value, min, max) {
+    const range = document.getElementById(rangeId);
+    const num = document.getElementById(numId);
+    const val = document.getElementById(valId);
+    const v = clamp(value, min, max);
+    range.value = v;
+    if (document.activeElement !== num) num.value = v;
+    val.textContent = (key === 'safety' ? v : Math.round(v)) + suffix;
+  }
+
+  function applyPreset(key) {
+    const p = presets[key];
+    if (!p) return;
+    document.querySelectorAll('.preset-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.preset === key);
+    });
+
+    syncPair('sales', 'salesRange', 'salesNum', 'salesVal', ' 件', p.sales, 0, 9999);
+    syncPair('cycle', 'cycleRange', 'cycleNum', 'cycleVal', ' 天', p.cycle, 1, 365);
+    syncPair('safety', 'safetyRange', 'safetyNum', 'safetyVal', '%', p.safety, 0, 100);
+    syncPair('stock', 'stockRange', 'stockNum', 'stockVal', ' 件', p.stock, 0, 99999);
+    syncPair('onway', 'onwayRange', 'onwayNum', 'onwayVal', ' 件', p.onway, 0, 99999);
+    syncPair('moq', 'moqRange', 'moqNum', 'moqVal', ' 件', p.moq, 0, 99999);
+
+    refreshAll();
+  }
+
+  function refreshAll() {
+    const st = readState();
+
+    // 标签同步
+    fields.forEach(([key, rangeId, numId, valId, suffix]) => {
+      const range = document.getElementById(rangeId);
+      const val = document.getElementById(valId);
+      const v = parseFloat(range.value);
+      val.textContent = (key === 'safety' ? v : Math.round(v)) + suffix;
+    });
+
+    const demand = st.sales * st.cycle;
+    const safetyStock = demand * (st.safety / 100);
+    const theory = demand + safetyStock - st.stock - st.onway;
+    const positiveTheory = Math.max(0, theory);
+    const actualOrder = positiveTheory <= 0 ? 0 : Math.max(positiveTheory, st.moq);
+    const coverDays = st.sales > 0 ? st.stock / st.sales : Infinity;
+    const deduct = st.stock + st.onway;
+
+    // 结果数字
+    document.getElementById('replenishVal').textContent = Math.round(theory) + ' 件';
+    document.getElementById('replenishFormula').textContent =
+      `${Math.round(demand)} + ${Math.round(safetyStock)} - ${Math.round(st.stock)} - ${Math.round(st.onway)} = ${Math.round(theory)}`;
+
+    document.getElementById('actualOrderVal').textContent = Math.round(actualOrder) + ' 件';
+
+    const actualSub = document.getElementById('actualOrderSub');
+    if (positiveTheory <= 0) {
+      actualSub.textContent = '理论补货量 ≤ 0，当前库存与在途已覆盖需求，暂不下单';
+    } else if (actualOrder > positiveTheory + 0.5) {
+      actualSub.textContent = `理论补货 ${Math.round(positiveTheory)} 件低于MOQ，实际按 ${Math.round(st.moq)} 件下单，多出 ${Math.round(actualOrder - positiveTheory)} 件`;
+    } else {
+      actualSub.textContent = '理论补货量已达到起订量，按理论量下单';
+    }
+
+    document.getElementById('demandVal').textContent = Math.round(demand) + ' 件';
+    document.getElementById('safetyStockVal').textContent = Math.round(safetyStock) + ' 件';
+    document.getElementById('deductVal').textContent = Math.round(deduct) + ' 件';
+
+    const coverEl = document.getElementById('coverDaysVal');
+    const coverSub = document.getElementById('coverDaysSub');
+    if (st.sales <= 0) {
+      coverEl.textContent = '∞';
+      coverSub.textContent = '日均销量为0，库存不消耗';
+    } else {
+      coverEl.textContent = coverDays.toFixed(1) + ' 天';
+      coverSub.textContent = `${Math.round(st.stock)} ÷ ${Math.round(st.sales)}`;
+    }
+
+    // 水位条
+    const maxVal = Math.max(st.stock, demand, safetyStock, st.onway, 1);
+    const pct = v => clamp((v / maxVal) * 100, 0, 100);
+    document.getElementById('barStock').style.width = pct(st.stock) + '%';
+    document.getElementById('barDemand').style.width = pct(demand) + '%';
+    document.getElementById('barSafety').style.width = pct(safetyStock) + '%';
+    document.getElementById('barOnway').style.width = pct(st.onway) + '%';
+
+    document.getElementById('barStockNum').textContent = Math.round(st.stock);
+    document.getElementById('barDemandNum').textContent = Math.round(demand);
+    document.getElementById('barSafetyNum').textContent = Math.round(safetyStock);
+    document.getElementById('barOnwayNum').textContent = Math.round(st.onway);
+
+    // 时间轴
+    const timeTrack = document.getElementById('timeTrack');
+    const segStock = document.getElementById('segStock');
+    const segGap = document.getElementById('segGap');
+    const marker = document.getElementById('timeMarker');
+    const timeStatus = document.getElementById('timeStatus');
+
+    let maxDays = Math.max(st.cycle * 1.3, isFinite(coverDays) ? coverDays * 1.15 : st.cycle * 2, 10);
+    const markerPct = clamp((st.cycle / maxDays) * 100, 4, 96);
+    const stockPct = isFinite(coverDays) ? clamp((coverDays / maxDays) * 100, 0, 100) : 100;
+
+    segStock.style.left = '0%';
+    segStock.style.width = stockPct + '%';
+    segStock.textContent = stockPct > 8 ? `${coverDays.toFixed(0)}天` : '';
+
+    if (stockPct < markerPct) {
+      segGap.style.display = 'block';
+      segGap.style.left = stockPct + '%';
+      segGap.style.width = (markerPct - stockPct) + '%';
+      segGap.textContent = (markerPct - stockPct) > 8 ? '缺口' : '';
+    } else {
+      segGap.style.display = 'none';
+    }
+
+    marker.style.left = markerPct + '%';
+    marker.dataset.label = `周期 ${Math.round(st.cycle)}天`;
+
+    // 状态判断
+    const statusBox = document.getElementById('statusBox');
+    const statusText = document.getElementById('statusText');
+
+    if (st.sales <= 0) {
+      statusBox.className = 'status-box info';
+      statusBox.querySelector('strong').textContent = '日均销量为0，补货测算暂停';
+      statusText.textContent = '请先设置大于0的日均销量，否则周期需求为0，补货量无意义。';
+      timeStatus.textContent = '—';
+    } else if (positiveTheory <= 0) {
+      statusBox.className = 'status-box ok';
+      statusBox.querySelector('strong').textContent = '库存覆盖充分，暂不需要补货';
+      statusText.textContent = `当前库存与在途合计 ${Math.round(deduct)} 件，已经覆盖周期需求 ${Math.round(demand)} 件 + 安全库存 ${Math.round(safetyStock)} 件，理论补货量为 ${Math.round(theory)} 件。`;
+      timeStatus.textContent = '覆盖充分';
+      timeStatus.style.color = 'var(--green)';
+    } else if (coverDays < st.cycle) {
+      statusBox.className = 'status-box danger';
+      statusBox.querySelector('strong').textContent = '补货窗口已紧张：当前库存撑不到新货入库';
+      statusText.textContent = `当前库存约可支撑 ${coverDays.toFixed(1)} 天，但销售周期需要 ${Math.round(st.cycle)} 天，理论上已经“来不及”，应立刻下单，并评估部分空运/加急生产的可能。`;
+      timeStatus.textContent = '已来不及';
+      timeStatus.style.color = 'var(--red)';
+    } else if (coverDays < st.cycle * 1.2) {
+      statusBox.className = 'status-box warn';
+      statusBox.querySelector('strong').textContent = '临界窗口：需尽快下单';
+      statusText.textContent = `当前库存约可支撑 ${coverDays.toFixed(1)} 天，仅比销售周期 ${Math.round(st.cycle)} 天多出一点缓冲，建议立即确认采购单，并紧盯在途与入仓节点。`;
+      timeStatus.textContent = '临界';
+      timeStatus.style.color = 'var(--yellow)';
+    } else {
+      statusBox.className = 'status-box ok';
+      statusBox.querySelector('strong').textContent = '补货窗口尚可，按计划下单';
+      statusText.textContent = `当前库存约可支撑 ${coverDays.toFixed(1)} 天，高于销售周期 ${Math.round(st.cycle)} 天，可按计划下单；仍需关注旺季、工厂假期与港口拥堵。`;
+      timeStatus.textContent = '尚可';
+      timeStatus.style.color = 'var(--green)';
+    }
+
+    // MOQ 提示
+    const moqLine = document.getElementById('moqLine');
+    if (positiveTheory <= 0) {
+      moqLine.textContent = '起订量提示：理论补货量 ≤ 0，不触发MOQ，当前不需要下单。';
+    } else if (actualOrder > positiveTheory + 0.5) {
+      moqLine.textContent = `起订量提示：理论补货 ${Math.round(positiveTheory)} 件，低于工厂MOQ ${Math.round(st.moq)} 件，实际下单按 ${Math.round(actualOrder)} 件，多出 ${Math.round(actualOrder - positiveTheory)} 件需安排国内仓或后续促销消化。`;
+    } else {
+      moqLine.textContent = `起订量提示：理论补货 ${Math.round(positiveTheory)} 件，已达到MOQ ${Math.round(st.moq)} 件，按理论量下单即可。`;
+    }
+  }
+
+  // 绑定滑块与数字框
+  fields.forEach(([key, rangeId, numId, valId, suffix]) => {
+    const range = document.getElementById(rangeId);
+    const num = document.getElementById(numId);
+    const val = document.getElementById(valId);
+    const isSafety = key === 'safety';
+
+    function updateFromValue(v) {
+      const min = parseFloat(range.min);
+      const max = parseFloat(range.max);
+      const clamped = clamp(v, min, max);
+      range.value = clamped;
+      if (document.activeElement !== num) num.value = clamped;
+      val.textContent = (isSafety ? clamped : Math.round(clamped)) + suffix;
+      refreshAll();
+    }
+
+    range.addEventListener('input', () => updateFromValue(parseFloat(range.value)));
+    range.addEventListener('change', () => updateFromValue(parseFloat(range.value)));
+
+    num.addEventListener('input', () => {
+      const v = parseFloat(num.value);
+      if (Number.isFinite(v)) {
+        const min = parseFloat(range.min);
+        const max = parseFloat(range.max);
+        const clamped = clamp(v, min, max);
+        range.value = clamped;
+        val.textContent = (isSafety ? clamped : Math.round(clamped)) + suffix;
+        refreshAll();
+      }
+    });
+
+    num.addEventListener('blur', () => {
+      const min = parseFloat(range.min);
+      const max = parseFloat(range.max);
+      const v = clamp(parseFloat(num.value) || 0, min, max);
+      num.value = v;
+      range.value = v;
+      val.textContent = (isSafety ? v : Math.round(v)) + suffix;
+      refreshAll();
+    });
+  });
+
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  applyPreset('whale');
+</script>
+</body>
+</html>
